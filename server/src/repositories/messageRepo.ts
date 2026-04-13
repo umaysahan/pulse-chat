@@ -19,6 +19,11 @@ export function toMessageDTO(doc: any): MessageDTO {
     editedAt: doc.editedAt ? new Date(doc.editedAt).toISOString() : null,
     deletedAt: doc.deletedAt ? new Date(doc.deletedAt).toISOString() : null,
     createdAt: (doc.createdAt instanceof Date ? doc.createdAt : new Date(doc.createdAt)).toISOString(),
+    fileUrl: doc.fileUrl ?? null,
+    fileName: doc.fileName ?? null,
+    fileType: doc.fileType ?? null,
+    fileSize: doc.fileSize ?? null,
+    system: doc.system ?? false,
   };
 }
 
@@ -56,6 +61,23 @@ export const messageRepo = {
       createdAt: { $gt: since },
     }),
 
+  search: async (roomId: string, query: string, user?: string, limit = 20) => {
+    const filter: Record<string, unknown> = {
+      roomId: new Types.ObjectId(roomId),
+      deletedAt: null,
+      $text: { $search: query },
+    };
+    if (user) filter.username = user;
+    const docs = await Message.find(filter, { score: { $meta: "textScore" } })
+      .sort({ score: { $meta: "textScore" } })
+      .limit(limit)
+      .lean();
+    return {
+      messages: docs.map(toMessageDTO),
+      total: docs.length,
+    };
+  },
+
   create: (data: {
     roomId: string;
     authorId: string;
@@ -63,6 +85,11 @@ export const messageRepo = {
     body: string;
     replyTo?: string | null;
     mentions: string[];
+    fileUrl?: string | null;
+    fileName?: string | null;
+    fileType?: string | null;
+    fileSize?: number | null;
+    system?: boolean;
   }) =>
     Message.create({
       roomId: new Types.ObjectId(data.roomId),
@@ -71,6 +98,11 @@ export const messageRepo = {
       body: data.body,
       replyTo: data.replyTo ? new Types.ObjectId(data.replyTo) : null,
       mentions: data.mentions,
+      fileUrl: data.fileUrl ?? null,
+      fileName: data.fileName ?? null,
+      fileType: data.fileType ?? null,
+      fileSize: data.fileSize ?? null,
+      system: data.system ?? false,
     }),
 
   edit: (id: string, body: string) =>

@@ -1,12 +1,8 @@
-/**
- * Wire formats. These are the *only* shapes we send over HTTP/Socket.IO.
- * Mirrored at `client/src/types/dto.ts` — keep in sync by hand.
- */
-
 export interface UserDTO {
   _id: string;
   username: string;
   displayName?: string | null;
+  avatar?: string | null;
   lastSeenAt: string;
 }
 
@@ -24,8 +20,7 @@ export interface RoomDTO {
   createdAt: string;
   lastMessageAt: string | null;
   lastMessagePreview: string;
-  members: UserDTO[]; // hydrated for DMs / convenience
-  /** Computed per-request for the calling user. */
+  members: UserDTO[];
   unreadCount?: number;
 }
 
@@ -47,11 +42,21 @@ export interface MessageDTO {
   editedAt: string | null;
   deletedAt: string | null;
   createdAt: string;
+  fileUrl: string | null;
+  fileName: string | null;
+  fileType: string | null;
+  fileSize: number | null;
+  system: boolean;
 }
 
 export interface MessagePageDTO {
   messages: MessageDTO[];
   nextCursor: string | null;
+}
+
+export interface SearchResultDTO {
+  messages: MessageDTO[];
+  total: number;
 }
 
 export interface PresenceDTO {
@@ -61,5 +66,5 @@ export interface PresenceDTO {
 
 export interface TypingDTO {
   roomId: string;
-  users: string[]; // usernames
+  users: string[];
 }

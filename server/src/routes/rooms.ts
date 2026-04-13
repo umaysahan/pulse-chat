@@ -6,6 +6,7 @@ import {
   CreateRoomSchema,
   ListMessagesQuerySchema,
   OpenDmSchema,
+  SearchMessagesSchema,
 } from "../schemas/index.js";
 import { messageService } from "../services/messageService.js";
 import { roomService } from "../services/roomService.js";
@@ -60,6 +61,17 @@ roomsRouter.get(
     const { limit, before } = req.query as any;
     const page = await messageService.listHistory(req.params.id, limit, before);
     res.json(page);
+  })
+);
+
+// GET /api/rooms/:id/messages/search?q=&user=&limit= — search messages
+roomsRouter.get(
+  "/:id/messages/search",
+  validate(SearchMessagesSchema, "query"),
+  asyncHandler(async (req, res) => {
+    const { q, user, limit } = req.query as any;
+    const results = await messageService.search(req.params.id, q, user, limit);
+    res.json(results);
   })
 );
 

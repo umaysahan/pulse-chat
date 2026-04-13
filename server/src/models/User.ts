@@ -11,8 +11,18 @@ const UserSchema = new Schema(
       unique: true,
       index: true,
     },
+    email: {
+      type: String,
+      required: true,
+      trim: true,
+      lowercase: true,
+      maxlength: 254,
+      unique: true,
+      index: true,
+    },
     passwordHash: { type: String, required: true, select: false },
     displayName: { type: String, trim: true, maxlength: 64 },
+    avatar: { type: String, trim: true, maxlength: 2_000_000 },
     /** Last time the user was seen online (any socket connected). */
     lastSeenAt: { type: Date, default: () => new Date() },
   },

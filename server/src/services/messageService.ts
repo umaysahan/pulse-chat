@@ -29,12 +29,22 @@ export const messageService = {
     return messageRepo.listByRoom(roomId, limit, before);
   },
 
+  async search(roomId: string, query: string, user?: string, limit = 20) {
+    const room = await roomRepo.findById(roomId);
+    if (!room) throw Errors.notFound("Room not found");
+    return messageRepo.search(roomId, query, user, limit);
+  },
+
   async send(input: {
     roomId: string;
     userId: string;
     username: string;
     body: string;
     replyTo?: string | null;
+    fileUrl?: string | null;
+    fileName?: string | null;
+    fileType?: string | null;
+    fileSize?: number | null;
   }): Promise<MessageDTO> {
     const room = await roomRepo.findById(input.roomId);
     if (!room) throw Errors.notFound("Room not found");
@@ -54,6 +64,10 @@ export const messageService = {
       body: input.body,
       replyTo: input.replyTo ?? null,
       mentions,
+      fileUrl: input.fileUrl,
+      fileName: input.fileName,
+      fileType: input.fileType,
+      fileSize: input.fileSize,
     });
 
     await roomRepo.updateLastMessage(input.roomId, previewOf(input.body), (doc as any).createdAt);
@@ -75,6 +89,29 @@ export const messageService = {
     if (String((msg as any).authorId) !== userId) throw Errors.forbidden("Not your message");
     const updated = await messageRepo.softDelete(messageId);
     return toMessageDTO(updated);
+  },
+
+  async handleAiCommand(roomId: string, body: string): Promise<MessageDTO> {
+    const command = body.replace(/^\/ai\s*/i, "").trim();
+    let aiResponse: string;
+    if (!command) {
+      aiResponse = "Usage: /ai <question>\nExamples:\n• /ai summarize chat\n• /ai what was discussed today?\n• /ai help with code";
+    } else if (/summarize/i.test(command)) {
+      const recent = await messageRepo.listByRoom(roomId, 20);
+      const lines = recent.messages.filter(m => !m.system).map(m => `${m.username}: ${m.body}`).join("\n");
+      aiResponse = `**Chat Summary** (last ${recent.messages.length} messages):\n${lines ? lines.slice(0, 800) : "No messages to summarize."}`;
+    } else {
+      aiResponse = `🤖 AI Assistant received: "${command}"\n\n_This is a mock response. In production, connect to OpenAI/Anthropic API for real answers._`;
+    }
+    const doc = await messageRepo.create({
+      roomId,
+      authorId: "000000000000000000000000",
+      username: "Pulse AI",
+      body: aiResponse,
+      mentions: [],
+      system: true,
+    });
+    return toMessageDTO(doc);
   },
 
   async toggleReaction(

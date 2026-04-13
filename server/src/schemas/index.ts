@@ -5,6 +5,7 @@ const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
 // ─── Auth ───────────────────────────────────────────────────────
 export const RegisterSchema = z.object({
   username: z.string().trim().min(2).max(32).regex(/^[a-zA-Z0-9_.-]+$/, "Letters, digits, _ . - only"),
+  email: z.string().trim().email().max(254),
   password: z.string().min(6).max(128),
   displayName: z.string().trim().max(64).optional(),
 });
@@ -15,6 +16,28 @@ export const LoginSchema = z.object({
   password: z.string().min(6).max(128),
 });
 export type LoginInput = z.infer<typeof LoginSchema>;
+
+export const ForgotPasswordSchema = z.object({
+  email: z.string().trim().email().max(254),
+});
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordSchema>;
+
+export const ResetPasswordSchema = z.object({
+  token: z.string().min(1),
+  password: z.string().min(6).max(128),
+});
+export type ResetPasswordInput = z.infer<typeof ResetPasswordSchema>;
+
+export const UpdateProfileSchema = z.object({
+  displayName: z.string().trim().max(64).nullable().optional(),
+  avatar: z.string().max(2_000_000).nullable().optional(),
+});
+export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;
+
+export const DeleteAccountSchema = z.object({
+  password: z.string().min(1),
+});
+export type DeleteAccountInput = z.infer<typeof DeleteAccountSchema>;
 
 // ─── Rooms ──────────────────────────────────────────────────────
 export const CreateRoomSchema = z.object({
@@ -43,6 +66,10 @@ export const MessageSendPayload = z.object({
   body: z.string().trim().min(1).max(4000),
   clientId: z.string().min(1).max(64),
   replyTo: objectId.nullable().optional(),
+  fileUrl: z.string().max(2_000_000).nullable().optional(),
+  fileName: z.string().max(255).nullable().optional(),
+  fileType: z.string().max(100).nullable().optional(),
+  fileSize: z.number().int().max(10_000_000).nullable().optional(),
 });
 
 export const MessageEditPayload = z.object({
@@ -57,5 +84,12 @@ export const ReactionTogglePayload = z.object({
 
 export const TypingPayload = z.object({ roomId: objectId });
 export const MarkReadPayload = z.object({ roomId: objectId });
+
+export const SearchMessagesSchema = z.object({
+  q: z.string().trim().min(1).max(200),
+  user: z.string().trim().max(32).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type SearchMessagesInput = z.infer<typeof SearchMessagesSchema>;
 
 export { objectId };
