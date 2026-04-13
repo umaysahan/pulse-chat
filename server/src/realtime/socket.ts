@@ -2,6 +2,7 @@ import type { Server as HttpServer } from "http";
 import { createAdapter } from "@socket.io/redis-adapter";
 import IORedis from "ioredis";
 import { Server as IOServer, type Socket } from "socket.io";
+import { z } from "zod";
 import { env } from "../config/env.js";
 import { logger } from "../config/logger.js";
 import { verifyToken } from "../lib/jwt.js";
@@ -14,6 +15,7 @@ import {
   RoomJoinPayload,
   RoomLeavePayload,
   TypingPayload,
+  objectId,
 } from "../schemas/index.js";
 import { messageService } from "../services/messageService.js";
 import { presence } from "../services/presenceService.js";
@@ -45,6 +47,7 @@ function safe<T>(socket: TypedSocket, fn: () => Promise<T>): Promise<T | void> {
 export async function createSocketServer(httpServer: HttpServer): Promise<TypedIO> {
   const io: TypedIO = new IOServer(httpServer, {
     cors: { origin: env.CLIENT_ORIGIN, credentials: true },
+    maxHttpBufferSize: 5e6, // 5 MB — allows base64 file uploads
   });
 
   // ─── Optional Redis adapter for horizontal scaling ─────────────
@@ -119,6 +122,10 @@ export async function createSocketServer(httpServer: HttpServer): Promise<TypedI
           username,
           body: payload.body,
           replyTo: payload.replyTo ?? null,
+          fileUrl: payload.fileUrl,
+          fileName: payload.fileName,
+          fileType: payload.fileType,
+          fileSize: payload.fileSize,
         });
 
         // Stop typing for sender as soon as they send.
@@ -129,6 +136,12 @@ export async function createSocketServer(httpServer: HttpServer): Promise<TypedI
         socket.emit("message:ack", { clientId: payload.clientId, message: dto });
         // Broadcast to everyone else.
         socket.to(payload.roomId).emit("message:new", dto);
+
+        // If it's an AI command, generate a response
+        if (payload.body.startsWith("/ai")) {
+          const aiDto = await messageService.handleAiCommand(payload.roomId, payload.body);
+          io.to(payload.roomId).emit("message:new", aiDto);
+        }
       })
     );
 
@@ -146,6 +159,15 @@ export async function createSocketServer(httpServer: HttpServer): Promise<TypedI
         const { messageId } = MessageDeletePayload.parse(raw);
         const dto = await messageService.remove(messageId, userId);
         io.to(dto.roomId).emit("message:deleted", { messageId: dto._id, roomId: dto.roomId });
+      })
+    );
+
+    // ─── Message delivered ─────────────────────────────────────
+    socket.on("message:delivered", (raw) =>
+      safe(socket, async () => {
+        const { messageId, roomId } = z.object({ messageId: objectId, roomId: objectId }).parse(raw);
+        // Notify the sender that their message was delivered
+        socket.to(roomId).emit("message:status", { messageId, status: "delivered" });
       })
     );
 

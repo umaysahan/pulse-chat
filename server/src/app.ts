@@ -1,5 +1,6 @@
 import cors from "cors";
 import express, { type Express } from "express";
+import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
@@ -15,6 +16,19 @@ export function createApp(): Express {
   // Required behind a reverse proxy (Render, Fly, Heroku, etc.) so
   // express-rate-limit and req.ip see the real client IP, not the proxy.
   app.set("trust proxy", 1);
+
+  // Security headers
+  app.use(helmet());
+
+  // In production, redirect HTTP → HTTPS
+  if (env.NODE_ENV === "production") {
+    app.use((req, res, next) => {
+      if (req.headers["x-forwarded-proto"] !== "https") {
+        return res.redirect(301, `https://${req.hostname}${req.originalUrl}`);
+      }
+      next();
+    });
+  }
 
   app.use(
     cors({

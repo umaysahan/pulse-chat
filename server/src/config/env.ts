@@ -14,7 +14,7 @@ const EnvSchema = z.object({
 
   CLIENT_ORIGIN: z
     .string()
-    .default("http://localhost:5173")
+    .default("http://localhost:5173,http://localhost:5174")
     .transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean)),
 
   MONGODB_URI: z.string().default("mongodb://127.0.0.1:27017/react_websocket_chat"),
@@ -27,6 +27,16 @@ const EnvSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
 
   REDIS_URL: z.string().optional().or(z.literal("")),
+
+  // SMTP (password reset emails)
+  SMTP_HOST: z.string().default(""),
+  SMTP_PORT: z.coerce.number().int().default(587),
+  SMTP_USER: z.string().default(""),
+  SMTP_PASS: z.string().default(""),
+  SMTP_FROM: z.string().default("noreply@pulse.chat"),
+
+  // Client URL for reset links
+  CLIENT_URL: z.string().default("http://localhost:5173"),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

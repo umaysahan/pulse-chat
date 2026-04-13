@@ -7,8 +7,8 @@ export interface TokenPayload {
   username: string;
 }
 
-export function signToken(payload: TokenPayload): string {
-  const options: SignOptions = { expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"] };
+export function signToken(payload: TokenPayload, expiresIn?: string): string {
+  const options: SignOptions = { expiresIn: (expiresIn ?? env.JWT_EXPIRES_IN) as SignOptions["expiresIn"] };
   return jwt.sign(payload, env.JWT_SECRET, options);
 }
 
