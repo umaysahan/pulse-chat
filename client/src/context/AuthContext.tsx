@@ -11,8 +11,10 @@ interface AuthState {
 
 interface AuthContextValue extends AuthState {
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, password: string, displayName?: string) => Promise<void>;
+  register: (username: string, password: string, email: string, displayName?: string) => Promise<void>;
   logout: () => void;
+  updateProfile: (data: { displayName?: string | null; avatar?: string | null }) => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -78,8 +80,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const register = useCallback(
-    async (username: string, password: string, displayName?: string) => {
-      const { token, user } = await api.register(username, password, displayName);
+    async (username: string, password: string, email: string, displayName?: string) => {
+      const { token, user } = await api.register(username, password, email, displayName);
       persist(token, user);
     },
     [persist]
@@ -93,9 +95,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     import("../services/socket").then((m) => m.disconnectSocket());
   }, []);
 
+  const updateProfile = useCallback(
+    async (data: { displayName?: string | null; avatar?: string | null }) => {
+      const updatedUser = await api.updateProfile(data);
+      storage.set(USER_KEY, updatedUser);
+      setState((s) => ({ ...s, user: updatedUser }));
+    },
+    []
+  );
+
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      await api.deleteAccount(password);
+      logout();
+    },
+    [logout]
+  );
+
   const value = useMemo<AuthContextValue>(
-    () => ({ ...state, login, register, logout }),
-    [state, login, register, logout]
+    () => ({ ...state, login, register, logout, updateProfile, deleteAccount }),
+    [state, login, register, logout, updateProfile, deleteAccount]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

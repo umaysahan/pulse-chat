@@ -7,6 +7,7 @@ export interface UserDTO {
   _id: string;
   username: string;
   displayName?: string | null;
+  avatar?: string | null;
   lastSeenAt: string;
 }
 
@@ -46,6 +47,11 @@ export interface MessageDTO {
   editedAt: string | null;
   deletedAt: string | null;
   createdAt: string;
+  fileUrl: string | null;
+  fileName: string | null;
+  fileType: string | null;
+  fileSize: number | null;
+  system: boolean;
 }
 
 export interface MessagePageDTO {
@@ -61,4 +67,9 @@ export interface PresenceDTO {
 export interface TypingDTO {
   roomId: string;
   users: string[];
+}
+
+export interface SearchResultDTO {
+  messages: MessageDTO[];
+  total: number;
 }
