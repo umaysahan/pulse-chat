@@ -1,4 +1,5 @@
-import type { MessageDTO, ReactionDTO, UIMessage } from "../types/events";
+import type { MessageDTO, ReactionDTO } from "../types/dto";
+import type { UIMessage } from "../types/events";
 
 /**
  * Chat state lives in a reducer because it has many independent mutations
@@ -44,6 +45,7 @@ export type ChatAction =
   | { type: "reactions:updated"; messageId: string; reactions: ReactionDTO[] }
   | { type: "typing:set"; users: string[] }
   | { type: "presence:set"; users: { userId: string; username: string }[] }
+  | { type: "message:status"; messageId: string; status: "delivered" | "read" }
   | { type: "reset" };
 
 function dedupeAppend(list: UIMessage[], msg: UIMessage): UIMessage[] {
@@ -133,6 +135,14 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
 
     case "presence:set":
       return { ...state, presence: action.users };
+
+    case "message:status": {
+      const idx = state.messages.findIndex((m) => m._id === action.messageId);
+      if (idx === -1) return state;
+      const next = state.messages.slice();
+      next[idx] = { ...next[idx], status: action.status };
+      return { ...state, messages: next };
+    }
 
     case "reset":
       return initialChatState;

@@ -37,7 +37,6 @@ export function Sidebar({
   const [dmName, setDmName] = useState("");
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -90,7 +89,7 @@ export function Sidebar({
       </header>
 
       <div className="user-row">
-        <Avatar name={user?.username ?? "?"} size={36} online />
+        <Avatar name={user?.username ?? "?"} size={36} online avatarUrl={user?.avatar} />
         <div className="user-meta">
           <div className="user-name">{user?.displayName || user?.username}</div>
           <div className="user-handle">@{user?.username}</div>

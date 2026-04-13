@@ -29,6 +29,7 @@ export interface ClientToServerEvents {
   "typing:stop": (payload: { roomId: string }) => void;
 
   "read:mark": (payload: { roomId: string }) => void;
+  "message:delivered": (payload: { messageId: string; roomId: string }) => void;
 }
 
 export interface ServerToClientEvents {
@@ -54,6 +55,7 @@ export interface ServerToClientEvents {
 
   "user:updated": (user: UserDTO) => void;
 
+  "message:status": (payload: { messageId: string; status: "delivered" | "read" }) => void;
   error: (payload: { code: string; message: string }) => void;
 }
 
@@ -65,6 +67,6 @@ export type ConnectionStatus =
   | "disconnected";
 
 export interface UIMessage extends MessageDTO {
-  status?: "pending" | "sent" | "failed";
+  status?: "pending" | "sent" | "delivered" | "read" | "failed";
   clientId?: string;
 }

@@ -47,10 +47,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   // Auth
-  register: (username: string, password: string, displayName?: string) =>
+  register: (username: string, password: string, email: string, displayName?: string) =>
     request<AuthResponseDTO>("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ username, password, displayName }),
+      body: JSON.stringify({ username, email, password, displayName }),
     }),
   login: (username: string, password: string) =>
     request<AuthResponseDTO>("/api/auth/login", {
@@ -58,6 +58,26 @@ export const api = {
       body: JSON.stringify({ username, password }),
     }),
   me: () => request<UserDTO>("/api/auth/me"),
+  forgotPassword: (email: string) =>
+    request<{ message: string }>("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (token: string, password: string) =>
+    request<{ message: string }>("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    }),
+  updateProfile: (data: { displayName?: string | null; avatar?: string | null }) =>
+    request<UserDTO>("/api/auth/profile", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  deleteAccount: (password: string) =>
+    request<void>("/api/auth/account", {
+      method: "DELETE",
+      body: JSON.stringify({ password }),
+    }),
 
   // Rooms
   listRooms: () => request<RoomDTO[]>("/api/rooms"),
@@ -81,6 +101,16 @@ export const api = {
     const qs = params.toString();
     return request<MessagePageDTO>(
       `/api/rooms/${roomId}/messages${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  // Search
+  searchMessages: (roomId: string, q: string, opts?: { user?: string; limit?: number }) => {
+    const params = new URLSearchParams({ q });
+    if (opts?.user) params.set("user", opts.user);
+    if (opts?.limit) params.set("limit", String(opts.limit));
+    return request<import("../types/dto").SearchResultDTO>(
+      `/api/rooms/${roomId}/messages/search?${params}`
     );
   },
 

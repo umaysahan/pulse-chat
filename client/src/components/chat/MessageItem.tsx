@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { cx } from "../../lib/cx";
 import { formatTime } from "../../lib/format";
 import type { UIMessage } from "../../types/events";
@@ -16,7 +16,7 @@ interface Props {
   onReact: (id: string, emoji: string) => void;
 }
 
-const QUICK_EMOJI = ["👍", "❤", "😂", "🎉", "🚀", "👀"];
+const QUICK_EMOJI = ["\u{1F44D}", "\u2764", "\u{1F602}", "\u{1F389}", "\u{1F680}", "\u{1F440}"];
 
 /**
  * Render message body with @mentions highlighted.
@@ -57,7 +57,7 @@ function groupReactions(reactions: UIMessage["reactions"], userId: string): Reac
   return [...map.values()];
 }
 
-export function MessageItem({
+export const MessageItem = React.memo(function MessageItem({
   message,
   replyTarget,
   isMine,
@@ -88,7 +88,8 @@ export function MessageItem({
         "message-row",
         isMine && "mine",
         grouped && "grouped",
-        message.status === "pending" && "pending"
+        message.status === "pending" && "pending",
+        message.system && "system-msg"
       )}
     >
       {!grouped && (
@@ -100,6 +101,7 @@ export function MessageItem({
             <span className="author">{isMine ? "You" : message.username}</span>
             <span className="time">{formatTime(message.createdAt)}</span>
             {message.editedAt && <span className="edited">(edited)</span>}
+            {message.system && <span className="system-badge">AI</span>}
           </div>
         )}
 
@@ -132,9 +134,40 @@ export function MessageItem({
               </button>
             </div>
           </div>
+        ) : message.fileUrl && message.fileType?.startsWith("image/") ? (
+          <div className="message-bubble has-image">
+            {message.body && message.body !== message.fileName && (
+              <div className="image-caption">{renderBody(message.body)}</div>
+            )}
+            <img
+              src={message.fileUrl}
+              alt={message.fileName ?? "image"}
+              className="message-image"
+              loading="lazy"
+            />
+          </div>
         ) : (
-          <div className="message-bubble">{renderBody(message.body)}</div>
+          <div className="message-bubble">
+            {renderBody(message.body)}
+            {message.fileUrl && (
+              <a href={message.fileUrl} download={message.fileName} className="file-attachment">
+                {"\u{1F4CE}"} {message.fileName ?? "File"} {message.fileSize ? `(${(message.fileSize / 1024).toFixed(0)}KB)` : ""}
+              </a>
+            )}
+          </div>
         )}
+
+        {isMine && !message.deletedAt && (() => {
+          const s = message.status ?? "sent";
+          return (
+            <div className={`message-status status-${s}`}>
+              {s === "pending" ? "\u{23F3}" :
+               s === "sent" ? "\u2713" :
+               s === "delivered" ? "\u2713\u2713" :
+               s === "read" ? "\u2713\u2713" : "\u2713"}
+            </div>
+          );
+        })()}
 
         {reactionGroups.length > 0 && (
           <div className="reaction-row">
@@ -154,18 +187,18 @@ export function MessageItem({
         {!message.deletedAt && !editing && (
           <div className="message-actions">
             <button title="React" onClick={() => setShowPicker((s) => !s)}>
-              😊
+              {"\u{1F60A}"}
             </button>
             <button title="Reply" onClick={onReply}>
-              ↩
+              {"\u21A9"}
             </button>
             {isMine && (
               <>
                 <button title="Edit" onClick={() => setEditing(true)}>
-                  ✎
+                  {"\u270E"}
                 </button>
                 <button title="Delete" onClick={() => onDelete(message._id)}>
-                  🗑
+                  {"\u{1F5D1}"}
                 </button>
               </>
             )}
@@ -189,4 +222,4 @@ export function MessageItem({
       </div>
     </div>
   );
-}
+});

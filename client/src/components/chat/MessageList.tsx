@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { UserDTO } from "../../types/dto";
 import type { UIMessage } from "../../types/events";
 import { MessageItem } from "./MessageItem";
@@ -26,89 +26,125 @@ export function MessageList({
   onDelete,
   onReact,
 }: Props) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const lastIdRef = useRef<string | null>(null);
-  const lastCountRef = useRef(messages.length);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const prevCountRef = useRef(0);
+  const didInitialScroll = useRef(false);
+  const [showScrollBtn, setShowScrollBtn] = useState(false);
 
-  // Auto-scroll to bottom when a new message is appended (not when prepending old ones).
-  useLayoutEffect(() => {
-    const el = containerRef.current;
+  function scrollToBottom(smooth = false) {
+    const el = scrollRef.current;
     if (!el) return;
-    const lastMsg = messages[messages.length - 1];
-    if (!lastMsg) return;
-
-    const grew = messages.length > lastCountRef.current;
-    const newId = lastMsg._id !== lastIdRef.current;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-
-    // Scroll if user is near bottom OR this is the first render OR they sent the message.
-    if (
-      (grew && newId && distanceFromBottom < 200) ||
-      lastIdRef.current === null ||
-      lastMsg.username === currentUser.username
-    ) {
+    if (smooth) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    } else {
       el.scrollTop = el.scrollHeight;
     }
-    lastIdRef.current = lastMsg._id;
-    lastCountRef.current = messages.length;
+  }
+
+  const checkScrollDistance = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBtn(dist > 300);
+  }, []);
+
+  // Initial scroll: always go to bottom after first render.
+  useLayoutEffect(() => {
+    if (!didInitialScroll.current && messages.length > 0) {
+      // Double rAF ensures images/DOM fully laid out before measuring.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          scrollToBottom(false);
+          didInitialScroll.current = true;
+        });
+      });
+    }
+  }, [messages.length]);
+
+  // On new messages: scroll to bottom if user is near bottom or sent it.
+  useLayoutEffect(() => {
+    if (!didInitialScroll.current) return;
+    const el = scrollRef.current;
+    if (!el || messages.length === 0) return;
+
+    const added = messages.length > prevCountRef.current;
+    if (added) {
+      const lastMsg = messages[messages.length - 1];
+      const isMine = lastMsg?.username === currentUser.username;
+      const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (isMine || dist < 250) {
+        requestAnimationFrame(() => scrollToBottom(true));
+      }
+    }
+    prevCountRef.current = messages.length;
   }, [messages, currentUser.username]);
 
-  // Infinite scroll up: when scrolled near top, load older.
+  // Infinite scroll up + scroll-to-bottom button visibility.
   useEffect(() => {
-    const el = containerRef.current;
+    const el = scrollRef.current;
     if (!el) return;
     const onScroll = () => {
+      checkScrollDistance();
       if (el.scrollTop < 80 && hasMore && !loadingMore) {
-        const prevHeight = el.scrollHeight;
+        const prev = el.scrollHeight;
         onLoadMore();
-        // Restore scroll after content prepends.
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            const newHeight = el.scrollHeight;
-            el.scrollTop = newHeight - prevHeight;
+            el.scrollTop = el.scrollHeight - prev;
           });
         });
       }
     };
-    el.addEventListener("scroll", onScroll);
+    el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
-  }, [hasMore, loadingMore, onLoadMore]);
+  }, [hasMore, loadingMore, onLoadMore, checkScrollDistance]);
 
-  // Group consecutive messages by author for compact rendering.
   const grouped = messages.map((m, i) => {
     const prev = messages[i - 1];
-    const groupedWithPrev =
+    const g =
       !!prev &&
       prev.username === m.username &&
-      new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < 5 * 60 * 1000 &&
+      new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < 5 * 60_000 &&
       !m.replyTo;
-    return { msg: m, groupedWithPrev };
+    return { msg: m, grouped: g };
   });
 
-  // Build a quick lookup for "reply targets" so reply previews can show body.
   const byId = new Map(messages.map((m) => [m._id, m]));
 
   return (
-    <div className="message-list" ref={containerRef}>
-      {hasMore && (
-        <div className="load-more">
-          {loadingMore ? "Loading older messages…" : "Scroll up to load older"}
-        </div>
-      )}
-      {grouped.map(({ msg, groupedWithPrev }) => (
-        <MessageItem
-          key={msg._id}
-          message={msg}
-          replyTarget={msg.replyTo ? byId.get(msg.replyTo) ?? null : null}
-          isMine={msg.authorId === currentUser._id || msg.username === currentUser.username}
-          currentUserId={currentUser._id}
-          grouped={groupedWithPrev}
-          onReply={() => onReply(msg)}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onReact={onReact}
-        />
-      ))}
+    <div className="message-scroll-wrap">
+    <div className="message-scroll" ref={scrollRef}>
+      <div className="message-list">
+        {hasMore && (
+          <div className="load-more">
+            {loadingMore ? "Loading older messages\u2026" : "Scroll up to load older"}
+          </div>
+        )}
+        {grouped.map(({ msg, grouped: g }) => (
+          <MessageItem
+            key={msg._id}
+            message={msg}
+            replyTarget={msg.replyTo ? byId.get(msg.replyTo) ?? null : null}
+            isMine={msg.authorId === currentUser._id || msg.username === currentUser.username}
+            currentUserId={currentUser._id}
+            grouped={g}
+            onReply={() => onReply(msg)}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onReact={onReact}
+          />
+        ))}
+      </div>
+    </div>
+    {showScrollBtn && (
+      <button
+        className="scroll-to-bottom"
+        onClick={() => scrollToBottom(true)}
+        title="Scroll to bottom"
+      >
+        ↓
+      </button>
+    )}
     </div>
   );
 }
